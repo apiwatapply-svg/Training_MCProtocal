@@ -28,7 +28,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from tkinter import (
-    Tk, StringVar, BooleanVar, IntVar, END, BOTH, LEFT, RIGHT, X, Y,
+    Tk, Toplevel, StringVar, BooleanVar, IntVar, END, BOTH, LEFT, RIGHT, X, Y,
     filedialog, messagebox
 )
 from tkinter import ttk
@@ -41,6 +41,8 @@ except ImportError:
 
 APP_TITLE = "PLC MC Protocol Workshop Tool"
 CONFIG_FILE = "workshop_tool_config.json"
+DATA_TYPES = ("Bit", "Word", "Signed Word")
+DATA_CODE_OPTIONS = ("Binary", "ASCII")
 
 DEFAULT_DEVICES = [
     {
@@ -92,8 +94,8 @@ DEFAULT_DEVICES = [
         "enabled": True,
         "group": "Timer",
         "tag": "Timer Current",
-        "device": "T0",
-        "data_type": "Bit",
+        "device": "TN0",
+        "data_type": "Word",
         "test_value": "READ",
         "purpose": "อ่านค่า Timer ปัจจุบัน",
     },
@@ -101,8 +103,8 @@ DEFAULT_DEVICES = [
         "enabled": True,
         "group": "Counter",
         "tag": "Counter Current",
-        "device": "C0",
-        "data_type": "Bit",
+        "device": "CN0",
+        "data_type": "Word",
         "test_value": "READ",
         "purpose": "อ่านค่า Counter ปัจจุบัน",
     },
@@ -190,10 +192,71 @@ def safe_filename(name: str) -> str:
 
 def parse_device(device_text: str) -> str:
     """ตรวจรูปแบบ Device แบบง่าย เช่น M100, D200, T0, C0"""
-    device_text = device_text.strip().upper().replace(" ", "")
+    device_text = str(device_text).strip().upper().replace(" ", "")
     if not re.match(r"^[A-Z]+[0-9]+$", device_text):
         raise ValueError(f"Device Address ไม่ถูกต้อง: {device_text}")
     return device_text
+
+
+def new_device_row() -> dict:
+    return {
+        "enabled": True,
+        "group": "Custom",
+        "tag": "New Device",
+        "device": "M0",
+        "data_type": "Bit",
+        "test_value": "READ",
+        "read_value": "",
+        "result": "",
+        "purpose": "",
+    }
+
+
+def normalize_device_row(row: dict) -> dict:
+    normalized = new_device_row()
+    normalized.update(row)
+    normalized["enabled"] = bool(normalized.get("enabled", True))
+    normalized["group"] = str(normalized.get("group", "")).strip() or "Custom"
+    normalized["tag"] = str(normalized.get("tag", "")).strip() or "New Device"
+    normalized["device"] = parse_device(normalized.get("device", "M0"))
+    normalized["data_type"] = str(normalized.get("data_type", "Bit")).strip()
+    if normalized["data_type"] not in DATA_TYPES:
+        raise ValueError(f"Data Type ไม่ถูกต้อง: {normalized['data_type']}")
+    normalized["test_value"] = str(normalized.get("test_value", "READ")).strip() or "READ"
+    normalized["read_value"] = str(normalized.get("read_value", ""))
+    normalized["result"] = str(normalized.get("result", ""))
+    normalized["purpose"] = str(normalized.get("purpose", ""))
+    return normalized
+
+
+def to_commtype(data_code: str) -> str:
+    value = str(data_code).strip().lower()
+    if value == "binary":
+        return "binary"
+    if value == "ascii":
+        return "ascii"
+    raise ValueError(f"Data Code ไม่ถูกต้อง: {data_code}")
+
+
+def parse_write_value(data_type: str, value_text: str) -> int:
+    try:
+        value = int(str(value_text).strip())
+    except Exception as exc:
+        raise ValueError(f"Test Value ต้องเป็นตัวเลข: {value_text}") from exc
+
+    if data_type == "Bit":
+        if value not in (0, 1):
+            raise ValueError("Bit Test Value ต้องเป็น 0 หรือ 1")
+        return value
+    if data_type == "Signed Word":
+        if not -32768 <= value <= 32767:
+            raise ValueError("Signed Word Test Value ต้องอยู่ระหว่าง -32768 ถึง 32767")
+        return value
+    if data_type == "Word":
+        if not 0 <= value <= 65535:
+            raise ValueError("Word Test Value ต้องอยู่ระหว่าง 0 ถึง 65535")
+        return value
+    raise ValueError(f"Data Type ไม่ถูกต้อง: {data_type}")
 
 
 def to_uint16(value: int) -> int:
@@ -215,13 +278,14 @@ class PLCClient:
         self._client = None
         self.connected = False
 
-    def connect(self, ip: str, port: int, timeout_sec: float = 3.0) -> None:
+    def connect(self, ip: str, port: int, timeout_sec: float = 3.0, data_code: str = "Binary") -> None:
         if pymcprotocol is None:
             raise RuntimeError("ยังไม่ได้ติดตั้ง pymcprotocol กรุณาสั่ง pip install pymcprotocol")
 
         socket.setdefaulttimeout(timeout_sec)
 
         client = pymcprotocol.Type3E()
+        client.setaccessopt(commtype=to_commtype(data_code))
         client.connect(ip, port)
         self._client = client
         self.connected = True
@@ -260,6 +324,82 @@ class PLCClient:
         self._client.batchwrite_wordunits(headdevice=device, values=[write_value])
 
 
+class DeviceEditorDialog:
+    def __init__(self, parent, title: str, device_row: dict):
+        self.parent = parent
+        self.result = None
+        self.window = Toplevel(parent)
+        self.window.title(title)
+        self.window.transient(parent)
+        self.window.grab_set()
+        self.window.resizable(False, False)
+
+        row = normalize_device_row(device_row)
+        self.enabled_var = BooleanVar(value=row["enabled"])
+        self.group_var = StringVar(value=row["group"])
+        self.tag_var = StringVar(value=row["tag"])
+        self.device_var = StringVar(value=row["device"])
+        self.data_type_var = StringVar(value=row["data_type"])
+        self.test_value_var = StringVar(value=row["test_value"])
+        self.purpose_var = StringVar(value=row["purpose"])
+
+        body = ttk.Frame(self.window, padding=12)
+        body.pack(fill=BOTH, expand=True)
+
+        ttk.Checkbutton(body, text="Use this device", variable=self.enabled_var).grid(
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 8)
+        )
+        self._add_entry(body, 1, "Group", self.group_var, 28)
+        self._add_entry(body, 2, "Tag Name", self.tag_var, 28)
+        self._add_entry(body, 3, "Device", self.device_var, 18)
+
+        ttk.Label(body, text="Data Type").grid(row=4, column=0, sticky="w", padx=(0, 8), pady=4)
+        ttk.Combobox(
+            body,
+            textvariable=self.data_type_var,
+            values=DATA_TYPES,
+            width=16,
+            state="readonly",
+        ).grid(row=4, column=1, sticky="ew", pady=4)
+
+        self._add_entry(body, 5, "Test Value", self.test_value_var, 18)
+        self._add_entry(body, 6, "Purpose", self.purpose_var, 40)
+
+        buttons = ttk.Frame(body)
+        buttons.grid(row=7, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        ttk.Button(buttons, text="Cancel", command=self.cancel).pack(side=LEFT, padx=4)
+        ttk.Button(buttons, text="OK", command=self.ok).pack(side=LEFT, padx=4)
+
+        body.columnconfigure(1, weight=1)
+        self.window.bind("<Return>", lambda _event: self.ok())
+        self.window.bind("<Escape>", lambda _event: self.cancel())
+        self.window.wait_window()
+
+    def _add_entry(self, parent, row: int, label: str, variable, width: int):
+        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", padx=(0, 8), pady=4)
+        ttk.Entry(parent, textvariable=variable, width=width).grid(row=row, column=1, sticky="ew", pady=4)
+
+    def ok(self):
+        try:
+            self.result = normalize_device_row({
+                "enabled": self.enabled_var.get(),
+                "group": self.group_var.get(),
+                "tag": self.tag_var.get(),
+                "device": self.device_var.get(),
+                "data_type": self.data_type_var.get(),
+                "test_value": self.test_value_var.get(),
+                "purpose": self.purpose_var.get(),
+            })
+        except Exception as e:
+            messagebox.showerror(APP_TITLE, str(e), parent=self.window)
+            return
+        self.window.destroy()
+
+    def cancel(self):
+        self.result = None
+        self.window.destroy()
+
+
 class WorkshopToolApp(Tk):
     def __init__(self):
         super().__init__()
@@ -290,7 +430,7 @@ class WorkshopToolApp(Tk):
         self.write_mode_var = StringVar(value="Append")
         self.include_header_var = BooleanVar(value=True)
 
-        self.devices = [dict(item) for item in DEFAULT_DEVICES]
+        self.devices = [normalize_device_row(item) for item in DEFAULT_DEVICES]
         self.tree_item_map = {}
 
         self._build_ui()
@@ -354,7 +494,7 @@ class WorkshopToolApp(Tk):
         ttk.Combobox(row, textvariable=self.frame_var, values=["3E"], width=8, state="readonly").pack(side=LEFT, padx=(0, 10))
 
         ttk.Label(row, text="Data Code").pack(side=LEFT, padx=(0, 4))
-        ttk.Combobox(row, textvariable=self.data_code_var, values=["Binary"], width=10, state="readonly").pack(side=LEFT, padx=(0, 10))
+        ttk.Combobox(row, textvariable=self.data_code_var, values=DATA_CODE_OPTIONS, width=10, state="readonly").pack(side=LEFT, padx=(0, 10))
 
         ttk.Label(row, text="Timeout(s)").pack(side=LEFT, padx=(0, 4))
         ttk.Entry(row, textvariable=self.timeout_var, width=6).pack(side=LEFT, padx=(0, 10))
@@ -460,12 +600,17 @@ class WorkshopToolApp(Tk):
         self.device_tree.pack(side=LEFT, fill=BOTH, expand=True)
         y_scroll.pack(side=RIGHT, fill=Y)
 
-        self.device_tree.bind("<Double-1>", self.toggle_enabled_selected)
+        self.device_tree.bind("<Double-1>", self.edit_device)
 
     def _build_action_frame(self, parent):
         frame = ttk.Frame(parent, padding=(0, 6))
         frame.pack(fill=X)
 
+        ttk.Button(frame, text="Add Device", command=self.add_device).pack(side=LEFT, padx=3)
+        ttk.Button(frame, text="Edit Device", command=self.edit_device).pack(side=LEFT, padx=3)
+        ttk.Button(frame, text="Duplicate", command=self.duplicate_device).pack(side=LEFT, padx=3)
+        ttk.Button(frame, text="Delete", command=self.delete_device).pack(side=LEFT, padx=3)
+        ttk.Button(frame, text="Use On/Off", command=self.toggle_enabled_selected).pack(side=LEFT, padx=3)
         ttk.Button(frame, text="Write Selected", command=self.write_selected).pack(side=LEFT, padx=3)
         ttk.Button(frame, text="Write All Test Values", command=self.write_all).pack(side=LEFT, padx=3)
         ttk.Button(frame, text="Read Selected", command=self.read_selected).pack(side=LEFT, padx=3)
@@ -550,6 +695,55 @@ class WorkshopToolApp(Tk):
             self.devices[idx]["enabled"] = not self.devices[idx].get("enabled", True)
         self.refresh_device_table()
 
+    def add_device(self):
+        dialog = DeviceEditorDialog(self, "Add Device", new_device_row())
+        if dialog.result is None:
+            return
+        self.devices.append(dialog.result)
+        self.refresh_device_table()
+        self.log_message("DEVICE", f"Added {dialog.result['tag']} | {dialog.result['device']}")
+
+    def edit_device(self, event=None):
+        indices = self.get_selected_indices()
+        if len(indices) != 1:
+            messagebox.showinfo(APP_TITLE, "กรุณาเลือก Device 1 แถวที่ต้องการแก้ไข")
+            return
+        idx = indices[0]
+        dialog = DeviceEditorDialog(self, "Edit Device", self.devices[idx])
+        if dialog.result is None:
+            return
+        self.devices[idx] = dialog.result
+        self.refresh_device_table()
+        self.log_message("DEVICE", f"Edited {dialog.result['tag']} | {dialog.result['device']}")
+
+    def duplicate_device(self):
+        indices = self.get_selected_indices()
+        if len(indices) != 1:
+            messagebox.showinfo(APP_TITLE, "กรุณาเลือก Device 1 แถวที่ต้องการคัดลอก")
+            return
+        row = normalize_device_row(self.devices[indices[0]])
+        row["tag"] = f"{row['tag']} Copy"
+        row["read_value"] = ""
+        row["result"] = ""
+        dialog = DeviceEditorDialog(self, "Duplicate Device", row)
+        if dialog.result is None:
+            return
+        self.devices.append(dialog.result)
+        self.refresh_device_table()
+        self.log_message("DEVICE", f"Duplicated {dialog.result['tag']} | {dialog.result['device']}")
+
+    def delete_device(self):
+        indices = sorted(self.get_selected_indices(), reverse=True)
+        if not indices:
+            messagebox.showinfo(APP_TITLE, "กรุณาเลือก Device ที่ต้องการลบ")
+            return
+        if not messagebox.askyesno(APP_TITLE, f"ลบ Device จำนวน {len(indices)} แถว?"):
+            return
+        for idx in indices:
+            removed = self.devices.pop(idx)
+            self.log_message("DEVICE", f"Deleted {removed['tag']} | {removed['device']}")
+        self.refresh_device_table()
+
     # --------------------------
     # Connection
     # --------------------------
@@ -559,14 +753,15 @@ class WorkshopToolApp(Tk):
                 ip = self.ip_var.get().strip()
                 port = int(self.port_var.get().strip())
                 timeout = float(self.timeout_var.get().strip())
+                data_code = self.data_code_var.get()
 
                 self.set_status("Connecting...", "disconnected")
                 self.log_message("CONNECT", f"Connecting to PLC {ip}:{port}")
 
                 self.plc.disconnect()
-                self.plc.connect(ip, port, timeout)
+                self.plc.connect(ip, port, timeout, data_code)
 
-                self.set_status(f"Connected to {ip}:{port}", "connected")
+                self.set_status(f"Connected to {ip}:{port} ({data_code})", "connected")
                 self.log_message("CONNECT", "Connected successfully")
                 self.write_dat("CONNECT", "PLC", f"{ip}:{port}", "-", "-", "-", "-", "PASS", "Connected")
             except Exception as e:
@@ -709,13 +904,13 @@ class WorkshopToolApp(Tk):
 
         try:
             if data_type == "Bit":
-                value = int(test_value)
+                value = parse_write_value(data_type, test_value)
                 self.plc.write_bit(device, value)
             elif data_type == "Signed Word":
-                value = int(test_value)
+                value = parse_write_value(data_type, test_value)
                 self.plc.write_word(device, value, signed=True)
             else:
-                value = int(test_value)
+                value = parse_write_value(data_type, test_value)
                 self.plc.write_word(device, value, signed=False)
 
             dev["result"] = "WRITE OK"
@@ -964,7 +1159,7 @@ class WorkshopToolApp(Tk):
 
             devices = data.get("devices")
             if isinstance(devices, list) and devices:
-                self.devices = devices
+                self.devices = [normalize_device_row(item) for item in devices]
 
             self.refresh_device_table()
             if not auto:
