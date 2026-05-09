@@ -1,5 +1,10 @@
 # PLC MC Protocol Workshop Tool
 
+## เอกสารประกอบการอบรม
+
+- [Mitsubishi MC Protocol Training Guideline (PDF)](docs/Mitsubishi_MC_Protocol_Training_Guideline.pdf)
+- [Mitsubishi MC Protocol Training Guideline (DOCX)](docs/Mitsubishi_MC_Protocol_Training_Guideline.docx)
+
 ## วิธีติดตั้ง
 ```bash
 pip install pymcprotocol pyinstaller
