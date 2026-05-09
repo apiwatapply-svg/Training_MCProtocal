@@ -1,69 +1,76 @@
 # PLC MC Protocol Workshop Tool
 
-## เอกสารประกอบการอบรม
+This tool is designed for a maintenance training workshop about reading and writing Mitsubishi PLC data through MC Protocol.
+
+## Training Documents
 
 - [Mitsubishi MC Protocol Training Guideline (PDF)](docs/Mitsubishi_MC_Protocol_Training_Guideline.pdf)
 - [Mitsubishi MC Protocol Training Guideline (DOCX)](docs/Mitsubishi_MC_Protocol_Training_Guideline.docx)
 
-## วิธีติดตั้ง
+## Installation
+
 ```bash
 pip install pymcprotocol pyinstaller
 ```
 
-## วิธีรัน
+## Run
+
 ```bash
 python plc_mc_protocol_workshop_tool.py
 ```
 
-## เพิ่ม Device ที่ต้องการอ่าน
+## Add Devices To Read
 
-ในหน้าโปรแกรมสามารถเพิ่มรายการอ่านค่าได้จากปุ่ม `Add Device`
+Use the `Add Device` button in the application to add a custom PLC device.
 
-- `Device`: ใส่ address เช่น `M300`, `D500`, `T0`, `C0`
-- `Data Type = Bit`: ใช้กับ bit device เช่น `M`, `X`, `Y`
-- `Data Type = Word`: ใช้กับ word/register เช่น `D`
-- `Data Type = Signed Word`: ใช้กับ word 16-bit ที่ต้องการแสดงค่าติดลบ
-- `Test Value = READ`: ใช้เมื่อต้องการอ่านอย่างเดียว ไม่เขียนค่าทดสอบ
-- ค่าเขียน `Bit` ต้องเป็น `0` หรือ `1`
-- ค่าเขียน `Word` ต้องอยู่ในช่วง `0` ถึง `65535`
-- ค่าเขียน `Signed Word` ต้องอยู่ในช่วง `-32768` ถึง `32767`
+- `Device`: enter an address such as `M300`, `D500`, `TN0`, or `CN0`.
+- `Data Type = Bit`: use for bit devices such as `M`, `X`, or `Y`.
+- `Data Type = Word`: use for word/register devices such as `D`, `TN`, or `CN`.
+- `Data Type = Signed Word`: use for 16-bit word values that should be displayed as signed values.
+- `Test Value = READ`: use this when the device should only be read and not written.
+- `Bit` write values must be `0` or `1`.
+- `Word` write values must be between `0` and `65535`.
+- `Signed Word` write values must be between `-32768` and `32767`.
 
-หลังเพิ่มหรือแก้ไขรายการ ให้กด `Save Setting` เพื่อบันทึกไว้ใน `workshop_tool_config.json`
+After adding or editing devices, click `Save Setting` to store the configuration in `workshop_tool_config.json`.
 
 ## Data Code
 
-เลือกได้ 2 mode:
+The application supports two MC Protocol data code modes:
 
-- `Binary`: ค่าเริ่มต้น เหมาะกับงานทั่วไปและส่งข้อมูลได้กระชับกว่า
-- `ASCII`: ใช้เมื่อ PLC/Module/Gateway ตั้ง MC Protocol เป็น ASCII
+- `Binary`: the default mode. It is compact and recommended for most workshop use.
+- `ASCII`: use this when the PLC, Ethernet module, or gateway port is configured for ASCII MC Protocol.
 
-ต้องเลือกให้ตรงกับ port setting ของ PLC ไม่เช่นนั้นอาจเชื่อมต่อหรืออ่านค่าไม่ได้
+The selected mode must match the PLC port setting. If it does not match, connection or device reads may fail.
 
-## วิธี Compile เป็น .exe
+## Build EXE
+
 ```bash
 pyinstaller --onefile --windowed plc_mc_protocol_workshop_tool.py
 ```
 
-ไฟล์ .exe จะอยู่ในโฟลเดอร์ `dist`
+The generated `.exe` file will be in the `dist` folder.
 
-## ค่า Default สำหรับ Workshop
-- IP: 192.168.3.39
-- Port: 1388
-- Frame: 3E
-- Data Code: Binary
-- Log Folder: ./PLC_Workshop_Log
-- Log File: workshop_test_001.dat
+## Default Workshop Settings
 
-## Device ที่ใช้ใน Workshop
-- M100 = 1
-- M101 = 0
-- D100 = 1234
-- D101 = -100
-- D102 = 4000
-- TN0 = Read Timer Current Value
-- CN0 = Read Counter Current Value
-- M200 = 1
-- M210 = 1
-- D200 = 150
-- D201 = 35
-- D300 = 101
+- IP: `192.168.3.39`
+- Port: `1388`
+- Frame: `3E`
+- Data Code: `Binary`
+- Log Folder: `./PLC_Workshop_Log`
+- Log File: `workshop_test_001.dat`
+
+## Default Workshop Devices
+
+- `M100 = 1`
+- `M101 = 0`
+- `D100 = 1234`
+- `D101 = -100`
+- `D102 = 4000`
+- `TN0 = Read Timer Current Value`
+- `CN0 = Read Counter Current Value`
+- `M200 = 1`
+- `M210 = 1`
+- `D200 = 150`
+- `D201 = 35`
+- `D300 = 101`

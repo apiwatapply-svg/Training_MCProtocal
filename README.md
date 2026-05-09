@@ -1,6 +1,6 @@
 # PLC MC Protocol Workshop Tool
 
-เครื่องมือสำหรับ workshop การอ่าน/เขียนข้อมูล Mitsubishi PLC ผ่าน MC Protocol สำหรับงาน Maintenance
+A Windows workshop utility for reading and writing Mitsubishi PLC devices through MC Protocol for maintenance training.
 
 ## Quick Start
 
@@ -16,21 +16,21 @@ python plc_mc_protocol_workshop_tool.py
 
 ## Main Features
 
-- Connect Mitsubishi PLC ผ่าน MC Protocol 3E TCP
-- เลือก Data Code ได้ทั้ง `Binary` และ `ASCII`
-- เพิ่ม/แก้ไข/คัดลอก/ลบ device ที่ต้องการอ่านจากหน้าโปรแกรม
-- อ่าน/เขียน `Bit`, `Word`, และ `Signed Word`
-- Auto Read ตาม polling interval
-- บันทึก log เป็นไฟล์ `.dat`
-- Save/Load setting ผ่าน `workshop_tool_config.json`
+- Connect to a Mitsubishi PLC through MC Protocol 3E TCP.
+- Select `Binary` or `ASCII` data code.
+- Add, edit, duplicate, and delete devices from the application UI.
+- Read and write `Bit`, `Word`, and `Signed Word` devices.
+- Run automatic polling with a configurable interval.
+- Save read/write activity to `.dat` log files.
+- Save and load settings through `workshop_tool_config.json`.
 
 ## Default Workshop Devices
 
-- `M100`, `M101`: bit test
-- `D100`, `D101`, `D102`: word/signed word test
-- `TN0`: timer current value
-- `CN0`: counter current value
-- `M200`, `M210`: alarm/status flag
-- `D200`, `D201`, `D300`: production/cycle/error values
+- `M100`, `M101`: bit test devices.
+- `D100`, `D101`, `D102`: word and signed word test devices.
+- `TN0`: timer current value.
+- `CN0`: counter current value.
+- `M200`, `M210`: alarm and machine status flags.
+- `D200`, `D201`, `D300`: production count, cycle time, and error code values.
 
-รายละเอียดการใช้งานโปรแกรมอยู่ที่ [README_plc_mc_protocol_workshop_tool.md](README_plc_mc_protocol_workshop_tool.md)
+For detailed usage instructions, see [README_plc_mc_protocol_workshop_tool.md](README_plc_mc_protocol_workshop_tool.md).
