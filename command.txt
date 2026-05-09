@@ -1,0 +1,13 @@
+cd path\to\your\project
+
+python -m venv venv
+
+venv\Scripts\activate
+
+python -m pip install --upgrade pip
+
+pip install pymcprotocol pyinstaller
+
+python plc_mc_protocol_workshop_tool.py
+pyinstaller --onefile --windowed plc_mc_protocol_workshop_tool.py
+dist\plc_mc_protocol_workshop_tool.exe
