@@ -28,8 +28,19 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from tkinter import (
-    Tk, Toplevel, StringVar, BooleanVar, IntVar, END, BOTH, LEFT, RIGHT, X, Y,
-    filedialog, messagebox
+    Tk,
+    Toplevel,
+    StringVar,
+    BooleanVar,
+    IntVar,
+    END,
+    BOTH,
+    LEFT,
+    RIGHT,
+    X,
+    Y,
+    filedialog,
+    messagebox,
 )
 from tkinter import ttk
 
@@ -47,111 +58,66 @@ DATA_CODE_OPTIONS = ("Binary", "ASCII")
 DEFAULT_DEVICES = [
     {
         "enabled": True,
-        "group": "Bit",
-        "tag": "Test Bit ON",
+        "group": "Command",
+        "tag": "Start Command",
         "device": "M100",
         "data_type": "Bit",
         "test_value": "1",
-        "purpose": "ทดสอบสถานะ ON/OFF",
+        "purpose": "สั่ง Set ค่าต่างๆ (M200, M210, D200, D201, D300)",
     },
     {
         "enabled": True,
-        "group": "Bit",
-        "tag": "Test Bit OFF",
+        "group": "Command",
+        "tag": "Reset Command",
         "device": "M101",
         "data_type": "Bit",
-        "test_value": "0",
-        "purpose": "ทดสอบสถานะ OFF",
+        "test_value": "1",
+        "purpose": "สั่ง Reset เคลียร์ค่าต่างๆ กลับเป็น 0",
     },
     {
         "enabled": True,
-        "group": "Word",
-        "tag": "Integer Test",
-        "device": "D100",
-        "data_type": "Word",
-        "test_value": "1234",
-        "purpose": "ทดสอบ Integer",
-    },
-    {
-        "enabled": True,
-        "group": "Word",
-        "tag": "Signed Integer Test",
-        "device": "D101",
-        "data_type": "Signed Word",
-        "test_value": "-100",
-        "purpose": "ทดสอบ Signed Integer",
-    },
-    {
-        "enabled": True,
-        "group": "Word",
-        "tag": "Analog Raw Value",
-        "device": "D102",
-        "data_type": "Word",
-        "test_value": "4000",
-        "purpose": "ทดสอบ Analog Raw Value",
-    },
-    {
-        "enabled": True,
-        "group": "Timer",
-        "tag": "Timer Current",
-        "device": "TN0",
-        "data_type": "Word",
-        "test_value": "READ",
-        "purpose": "อ่านค่า Timer ปัจจุบัน",
-    },
-    {
-        "enabled": True,
-        "group": "Counter",
-        "tag": "Counter Current",
-        "device": "CN0",
-        "data_type": "Word",
-        "test_value": "READ",
-        "purpose": "อ่านค่า Counter ปัจจุบัน",
-    },
-    {
-        "enabled": True,
-        "group": "Alarm Flag",
+        "group": "Status",
         "tag": "Alarm Flag",
         "device": "M200",
         "data_type": "Bit",
-        "test_value": "1",
-        "purpose": "จำลอง Alarm",
+        "test_value": "-",
+        "purpose": "อ่านสถานะ Alarm",
     },
     {
         "enabled": True,
-        "group": "Machine Status",
+        "group": "Status",
         "tag": "Machine Running",
         "device": "M210",
         "data_type": "Bit",
-        "test_value": "1",
-        "purpose": "จำลอง Machine Running",
+        "test_value": "-",
+        "purpose": "อ่านสถานะ Machine Running",
     },
     {
         "enabled": True,
-        "group": "Production Count",
+        "group": "Data",
         "tag": "Production Count",
         "device": "D200",
         "data_type": "Word",
-        "test_value": "150",
-        "purpose": "จำลองยอดผลิต",
+        "test_value": "-",
+        "purpose": "อ่านยอดผลิต",
     },
     {
         "enabled": True,
-        "group": "Cycle Time",
+        "group": "Data",
         "tag": "Cycle Time",
         "device": "D201",
         "data_type": "Word",
-        "test_value": "35",
-        "purpose": "จำลอง Cycle Time",
+        "test_value": "-",
+        "purpose": "อ่าน Cycle Time",
     },
     {
         "enabled": True,
-        "group": "Error Code",
+        "group": "Data",
         "tag": "Error Code",
         "device": "D300",
         "data_type": "Word",
-        "test_value": "101",
-        "purpose": "จำลอง Error Code",
+        "test_value": "-",
+        "purpose": "อ่าน Error Code",
     },
 ]
 
@@ -222,7 +188,9 @@ def normalize_device_row(row: dict) -> dict:
     normalized["data_type"] = str(normalized.get("data_type", "Bit")).strip()
     if normalized["data_type"] not in DATA_TYPES:
         raise ValueError(f"Data Type ไม่ถูกต้อง: {normalized['data_type']}")
-    normalized["test_value"] = str(normalized.get("test_value", "READ")).strip() or "READ"
+    normalized["test_value"] = (
+        str(normalized.get("test_value", "READ")).strip() or "READ"
+    )
     normalized["read_value"] = str(normalized.get("read_value", ""))
     normalized["result"] = str(normalized.get("result", ""))
     normalized["purpose"] = str(normalized.get("purpose", ""))
@@ -278,9 +246,13 @@ class PLCClient:
         self._client = None
         self.connected = False
 
-    def connect(self, ip: str, port: int, timeout_sec: float = 3.0, data_code: str = "Binary") -> None:
+    def connect(
+        self, ip: str, port: int, timeout_sec: float = 3.0, data_code: str = "Binary"
+    ) -> None:
         if pymcprotocol is None:
-            raise RuntimeError("ยังไม่ได้ติดตั้ง pymcprotocol กรุณาสั่ง pip install pymcprotocol")
+            raise RuntimeError(
+                "ยังไม่ได้ติดตั้ง pymcprotocol กรุณาสั่ง pip install pymcprotocol"
+            )
 
         socket.setdefaulttimeout(timeout_sec)
 
@@ -353,7 +325,9 @@ class DeviceEditorDialog:
         self._add_entry(body, 2, "Tag Name", self.tag_var, 28)
         self._add_entry(body, 3, "Device", self.device_var, 18)
 
-        ttk.Label(body, text="Data Type").grid(row=4, column=0, sticky="w", padx=(0, 8), pady=4)
+        ttk.Label(body, text="Data Type").grid(
+            row=4, column=0, sticky="w", padx=(0, 8), pady=4
+        )
         ttk.Combobox(
             body,
             textvariable=self.data_type_var,
@@ -376,20 +350,26 @@ class DeviceEditorDialog:
         self.window.wait_window()
 
     def _add_entry(self, parent, row: int, label: str, variable, width: int):
-        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", padx=(0, 8), pady=4)
-        ttk.Entry(parent, textvariable=variable, width=width).grid(row=row, column=1, sticky="ew", pady=4)
+        ttk.Label(parent, text=label).grid(
+            row=row, column=0, sticky="w", padx=(0, 8), pady=4
+        )
+        ttk.Entry(parent, textvariable=variable, width=width).grid(
+            row=row, column=1, sticky="ew", pady=4
+        )
 
     def ok(self):
         try:
-            self.result = normalize_device_row({
-                "enabled": self.enabled_var.get(),
-                "group": self.group_var.get(),
-                "tag": self.tag_var.get(),
-                "device": self.device_var.get(),
-                "data_type": self.data_type_var.get(),
-                "test_value": self.test_value_var.get(),
-                "purpose": self.purpose_var.get(),
-            })
+            self.result = normalize_device_row(
+                {
+                    "enabled": self.enabled_var.get(),
+                    "group": self.group_var.get(),
+                    "tag": self.tag_var.get(),
+                    "device": self.device_var.get(),
+                    "data_type": self.data_type_var.get(),
+                    "test_value": self.test_value_var.get(),
+                    "purpose": self.purpose_var.get(),
+                }
+            )
         except Exception as e:
             messagebox.showerror(APP_TITLE, str(e), parent=self.window)
             return
@@ -405,8 +385,8 @@ class WorkshopToolApp(Tk):
         super().__init__()
 
         self.title(APP_TITLE)
-        self.geometry("1280x760")
-        self.minsize(1100, 680)
+        self.geometry("1280x860")
+        self.minsize(1100, 780)
 
         self.plc = PLCClient()
         self.auto_read_running = False
@@ -419,7 +399,7 @@ class WorkshopToolApp(Tk):
         self.frame_var = StringVar(value="3E")
         self.data_code_var = StringVar(value="Binary")
         self.timeout_var = StringVar(value="3")
-        self.polling_var = StringVar(value="1000")
+        self.polling_var = StringVar(value="500")
         self.status_var = StringVar(value="Disconnected")
 
         # Logging variables
@@ -468,14 +448,26 @@ class WorkshopToolApp(Tk):
         except Exception:
             pass
 
-        style.configure("Title.TLabel", font=("Segoe UI", 18, "bold"), foreground="#003B7A")
+        style.configure(
+            "Title.TLabel", font=("Segoe UI", 18, "bold"), foreground="#003B7A"
+        )
         style.configure("Header.TLabelframe.Label", font=("Segoe UI", 10, "bold"))
-        style.configure("StatusConnected.TLabel", foreground="#008000", font=("Segoe UI", 10, "bold"))
-        style.configure("StatusDisconnected.TLabel", foreground="#B00020", font=("Segoe UI", 10, "bold"))
+        style.configure(
+            "StatusConnected.TLabel",
+            foreground="#008000",
+            font=("Segoe UI", 10, "bold"),
+        )
+        style.configure(
+            "StatusDisconnected.TLabel",
+            foreground="#B00020",
+            font=("Segoe UI", 10, "bold"),
+        )
         style.configure("TButton", padding=5)
 
     def _build_connection_frame(self, parent):
-        frame = ttk.LabelFrame(parent, text="1) Connection Setting", padding=8, style="Header.TLabelframe")
+        frame = ttk.LabelFrame(
+            parent, text="1) Connection Setting", padding=8, style="Header.TLabelframe"
+        )
         frame.pack(fill=X, pady=4)
 
         row = ttk.Frame(frame)
@@ -485,59 +477,107 @@ class WorkshopToolApp(Tk):
         ttk.Entry(row, textvariable=self.ip_var, width=16).pack(side=LEFT, padx=(0, 10))
 
         ttk.Label(row, text="Port").pack(side=LEFT, padx=(0, 4))
-        ttk.Entry(row, textvariable=self.port_var, width=8).pack(side=LEFT, padx=(0, 10))
+        ttk.Entry(row, textvariable=self.port_var, width=8).pack(
+            side=LEFT, padx=(0, 10)
+        )
 
         ttk.Label(row, text="Protocol").pack(side=LEFT, padx=(0, 4))
-        ttk.Combobox(row, textvariable=self.protocol_var, values=["TCP"], width=8, state="readonly").pack(side=LEFT, padx=(0, 10))
+        ttk.Combobox(
+            row,
+            textvariable=self.protocol_var,
+            values=["TCP"],
+            width=8,
+            state="readonly",
+        ).pack(side=LEFT, padx=(0, 10))
 
         ttk.Label(row, text="Frame").pack(side=LEFT, padx=(0, 4))
-        ttk.Combobox(row, textvariable=self.frame_var, values=["3E"], width=8, state="readonly").pack(side=LEFT, padx=(0, 10))
+        ttk.Combobox(
+            row, textvariable=self.frame_var, values=["3E"], width=8, state="readonly"
+        ).pack(side=LEFT, padx=(0, 10))
 
         ttk.Label(row, text="Data Code").pack(side=LEFT, padx=(0, 4))
-        ttk.Combobox(row, textvariable=self.data_code_var, values=DATA_CODE_OPTIONS, width=10, state="readonly").pack(side=LEFT, padx=(0, 10))
+        ttk.Combobox(
+            row,
+            textvariable=self.data_code_var,
+            values=DATA_CODE_OPTIONS,
+            width=10,
+            state="readonly",
+        ).pack(side=LEFT, padx=(0, 10))
 
         ttk.Label(row, text="Timeout(s)").pack(side=LEFT, padx=(0, 4))
-        ttk.Entry(row, textvariable=self.timeout_var, width=6).pack(side=LEFT, padx=(0, 10))
+        ttk.Entry(row, textvariable=self.timeout_var, width=6).pack(
+            side=LEFT, padx=(0, 10)
+        )
 
         ttk.Label(row, text="Polling(ms)").pack(side=LEFT, padx=(0, 4))
-        ttk.Entry(row, textvariable=self.polling_var, width=8).pack(side=LEFT, padx=(0, 10))
+        ttk.Entry(row, textvariable=self.polling_var, width=8).pack(
+            side=LEFT, padx=(0, 10)
+        )
 
         ttk.Button(row, text="Ping", command=self.ping_plc).pack(side=LEFT, padx=3)
-        ttk.Button(row, text="Connect", command=self.connect_plc).pack(side=LEFT, padx=3)
-        ttk.Button(row, text="Disconnect", command=self.disconnect_plc).pack(side=LEFT, padx=3)
+        ttk.Button(row, text="Connect", command=self.connect_plc).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(row, text="Disconnect", command=self.disconnect_plc).pack(
+            side=LEFT, padx=3
+        )
 
         status_frame = ttk.Frame(frame)
         status_frame.pack(fill=X, pady=(6, 0))
         ttk.Label(status_frame, text="Status:").pack(side=LEFT)
-        self.status_label = ttk.Label(status_frame, textvariable=self.status_var, style="StatusDisconnected.TLabel")
+        self.status_label = ttk.Label(
+            status_frame,
+            textvariable=self.status_var,
+            style="StatusDisconnected.TLabel",
+        )
         self.status_label.pack(side=LEFT, padx=(6, 0))
 
     def _build_logging_frame(self, parent):
-        frame = ttk.LabelFrame(parent, text="2) Data Logging Setting (.dat)", padding=8, style="Header.TLabelframe")
+        frame = ttk.LabelFrame(
+            parent,
+            text="2) Data Logging Setting (.dat)",
+            padding=8,
+            style="Header.TLabelframe",
+        )
         frame.pack(fill=X, pady=4)
 
         row1 = ttk.Frame(frame)
         row1.pack(fill=X)
 
-        ttk.Checkbutton(row1, text="Enable Logging", variable=self.enable_logging_var).pack(side=LEFT, padx=(0, 10))
+        ttk.Checkbutton(
+            row1, text="Enable Logging", variable=self.enable_logging_var
+        ).pack(side=LEFT, padx=(0, 10))
 
         ttk.Label(row1, text="Log Folder").pack(side=LEFT, padx=(0, 4))
-        ttk.Entry(row1, textvariable=self.log_folder_var, width=55).pack(side=LEFT, padx=(0, 4), fill=X, expand=True)
-        ttk.Button(row1, text="Browse", command=self.browse_log_folder).pack(side=LEFT, padx=3)
-        ttk.Button(row1, text="Open Folder", command=self.open_log_folder).pack(side=LEFT, padx=3)
+        ttk.Entry(row1, textvariable=self.log_folder_var, width=55).pack(
+            side=LEFT, padx=(0, 4), fill=X, expand=True
+        )
+        ttk.Button(row1, text="Browse", command=self.browse_log_folder).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(row1, text="Open Folder", command=self.open_log_folder).pack(
+            side=LEFT, padx=3
+        )
 
         row2 = ttk.Frame(frame)
         row2.pack(fill=X, pady=(6, 0))
 
         ttk.Label(row2, text="File Name").pack(side=LEFT, padx=(0, 4))
-        ttk.Entry(row2, textvariable=self.log_filename_var, width=28).pack(side=LEFT, padx=(0, 10))
+        ttk.Entry(row2, textvariable=self.log_filename_var, width=28).pack(
+            side=LEFT, padx=(0, 10)
+        )
 
         ttk.Label(row2, text="Log Mode").pack(side=LEFT, padx=(0, 4))
         ttk.Combobox(
             row2,
             textvariable=self.log_mode_var,
-            values=["Manual Log Only", "Auto Log when Read", "Auto Log when Read/Write"],
-            width=25,
+            values=[
+                "Manual Log Only",
+                "Auto Log when Read",
+                "Auto Log when Read/Write",
+                "Auto Log when Value Changes",
+            ],
+            width=28,
             state="readonly",
         ).pack(side=LEFT, padx=(0, 10))
 
@@ -550,18 +590,36 @@ class WorkshopToolApp(Tk):
             state="readonly",
         ).pack(side=LEFT, padx=(0, 10))
 
-        ttk.Checkbutton(row2, text="Include Header", variable=self.include_header_var).pack(side=LEFT, padx=(0, 10))
-        ttk.Button(row2, text="Test Log Write", command=self.test_log_write).pack(side=LEFT, padx=3)
+        ttk.Checkbutton(
+            row2, text="Include Header", variable=self.include_header_var
+        ).pack(side=LEFT, padx=(0, 10))
+        ttk.Button(row2, text="Test Log Write", command=self.test_log_write).pack(
+            side=LEFT, padx=3
+        )
 
     def _build_device_frame(self, parent):
-        frame = ttk.LabelFrame(parent, text="3) Device Workshop Table", padding=8, style="Header.TLabelframe")
+        frame = ttk.LabelFrame(
+            parent,
+            text="3) Device Workshop Table",
+            padding=8,
+            style="Header.TLabelframe",
+        )
         frame.pack(fill=BOTH, expand=True, pady=4)
 
         columns = (
-            "enabled", "group", "tag", "device", "data_type",
-            "test_value", "read_value", "result", "purpose"
+            "enabled",
+            "group",
+            "tag",
+            "device",
+            "data_type",
+            "test_value",
+            "read_value",
+            "result",
+            "purpose",
         )
-        self.device_tree = ttk.Treeview(frame, columns=columns, show="headings", height=13)
+        self.device_tree = ttk.Treeview(
+            frame, columns=columns, show="headings", height=13
+        )
 
         headers = {
             "enabled": "Use",
@@ -594,7 +652,9 @@ class WorkshopToolApp(Tk):
         self.device_tree.column("purpose", anchor="w")
         self.device_tree.column("tag", anchor="w")
 
-        y_scroll = ttk.Scrollbar(frame, orient="vertical", command=self.device_tree.yview)
+        y_scroll = ttk.Scrollbar(
+            frame, orient="vertical", command=self.device_tree.yview
+        )
         self.device_tree.configure(yscrollcommand=y_scroll.set)
 
         self.device_tree.pack(side=LEFT, fill=BOTH, expand=True)
@@ -606,34 +666,61 @@ class WorkshopToolApp(Tk):
         frame = ttk.Frame(parent, padding=(0, 6))
         frame.pack(fill=X)
 
-        ttk.Button(frame, text="Add Device", command=self.add_device).pack(side=LEFT, padx=3)
-        ttk.Button(frame, text="Edit Device", command=self.edit_device).pack(side=LEFT, padx=3)
-        ttk.Button(frame, text="Duplicate", command=self.duplicate_device).pack(side=LEFT, padx=3)
-        ttk.Button(frame, text="Delete", command=self.delete_device).pack(side=LEFT, padx=3)
-        ttk.Button(frame, text="Use On/Off", command=self.toggle_enabled_selected).pack(side=LEFT, padx=3)
-        ttk.Button(frame, text="Write Selected", command=self.write_selected).pack(side=LEFT, padx=3)
-        ttk.Button(frame, text="Write All Test Values", command=self.write_all).pack(side=LEFT, padx=3)
-        ttk.Button(frame, text="Read Selected", command=self.read_selected).pack(side=LEFT, padx=3)
-        ttk.Button(frame, text="Read All", command=self.read_all).pack(side=LEFT, padx=3)
-        ttk.Button(frame, text="Start Auto Read", command=self.start_auto_read).pack(side=LEFT, padx=3)
-        ttk.Button(frame, text="Stop Auto Read", command=self.stop_auto_read).pack(side=LEFT, padx=3)
-        ttk.Button(frame, text="Save Log Now", command=self.save_log_now).pack(side=LEFT, padx=3)
+        ttk.Button(frame, text="Add Device", command=self.add_device).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(frame, text="Edit Device", command=self.edit_device).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(frame, text="Duplicate", command=self.duplicate_device).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(frame, text="Delete", command=self.delete_device).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(frame, text="Use On/Off", command=self.toggle_enabled_selected).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(frame, text="Write Selected", command=self.write_selected).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(frame, text="Write All Test Values", command=self.write_all).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(frame, text="Read Selected", command=self.read_selected).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(frame, text="Read All", command=self.read_all).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(frame, text="Start Auto Read", command=self.start_auto_read).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(frame, text="Stop Auto Read", command=self.stop_auto_read).pack(
+            side=LEFT, padx=3
+        )
+        ttk.Button(frame, text="Save Log Now", command=self.save_log_now).pack(
+            side=LEFT, padx=3
+        )
 
-        ttk.Button(frame, text="Save Setting", command=self.save_config).pack(side=RIGHT, padx=3)
-        ttk.Button(frame, text="Load Setting", command=self.load_config).pack(side=RIGHT, padx=3)
+        ttk.Button(frame, text="Save Setting", command=self.save_config).pack(
+            side=RIGHT, padx=3
+        )
+        ttk.Button(frame, text="Load Setting", command=self.load_config).pack(
+            side=RIGHT, padx=3
+        )
 
     def _build_message_log(self, parent):
-        frame = ttk.LabelFrame(parent, text="4) Message Log", padding=8, style="Header.TLabelframe")
-        frame.pack(fill=BOTH, expand=False, pady=4)
+        frame = ttk.LabelFrame(
+            parent, text="4) Message Log", padding=8, style="Header.TLabelframe"
+        )
+        frame.pack(fill=BOTH, expand=True, pady=4)
 
         log_frame = ttk.Frame(frame)
         log_frame.pack(fill=BOTH, expand=True)
 
         self.message_tree = ttk.Treeview(
-            log_frame,
-            columns=("time", "action", "message"),
-            show="headings",
-            height=6
+            log_frame, columns=("time", "action", "message"), show="headings", height=10
         )
         self.message_tree.heading("time", text="Time")
         self.message_tree.heading("action", text="Action")
@@ -642,7 +729,9 @@ class WorkshopToolApp(Tk):
         self.message_tree.column("action", width=100, anchor="center")
         self.message_tree.column("message", width=900, anchor="w")
 
-        y_scroll = ttk.Scrollbar(log_frame, orient="vertical", command=self.message_tree.yview)
+        y_scroll = ttk.Scrollbar(
+            log_frame, orient="vertical", command=self.message_tree.yview
+        )
         self.message_tree.configure(yscrollcommand=y_scroll.set)
 
         self.message_tree.pack(side=LEFT, fill=BOTH, expand=True)
@@ -650,7 +739,9 @@ class WorkshopToolApp(Tk):
 
         btn_frame = ttk.Frame(frame)
         btn_frame.pack(fill=X, pady=(5, 0))
-        ttk.Button(btn_frame, text="Clear Message Log", command=self.clear_message_log).pack(side=RIGHT)
+        ttk.Button(
+            btn_frame, text="Clear Message Log", command=self.clear_message_log
+        ).pack(side=RIGHT)
 
     # --------------------------
     # Device table
@@ -676,13 +767,15 @@ class WorkshopToolApp(Tk):
                     dev.get("read_value", ""),
                     dev.get("result", ""),
                     dev["purpose"],
-                )
+                ),
             )
             self.tree_item_map[item_id] = index
 
     def get_selected_indices(self):
         selected = self.device_tree.selection()
-        return [self.tree_item_map[item] for item in selected if item in self.tree_item_map]
+        return [
+            self.tree_item_map[item] for item in selected if item in self.tree_item_map
+        ]
 
     def get_enabled_indices(self):
         return [i for i, dev in enumerate(self.devices) if dev.get("enabled")]
@@ -694,6 +787,7 @@ class WorkshopToolApp(Tk):
         for idx in indices:
             self.devices[idx]["enabled"] = not self.devices[idx].get("enabled", True)
         self.refresh_device_table()
+        self.save_config(silent=True)
 
     def add_device(self):
         dialog = DeviceEditorDialog(self, "Add Device", new_device_row())
@@ -701,7 +795,10 @@ class WorkshopToolApp(Tk):
             return
         self.devices.append(dialog.result)
         self.refresh_device_table()
-        self.log_message("DEVICE", f"Added {dialog.result['tag']} | {dialog.result['device']}")
+        self.log_message(
+            "DEVICE", f"Added {dialog.result['tag']} | {dialog.result['device']}"
+        )
+        self.save_config(silent=True)
 
     def edit_device(self, event=None):
         indices = self.get_selected_indices()
@@ -714,7 +811,10 @@ class WorkshopToolApp(Tk):
             return
         self.devices[idx] = dialog.result
         self.refresh_device_table()
-        self.log_message("DEVICE", f"Edited {dialog.result['tag']} | {dialog.result['device']}")
+        self.log_message(
+            "DEVICE", f"Edited {dialog.result['tag']} | {dialog.result['device']}"
+        )
+        self.save_config(silent=True)
 
     def duplicate_device(self):
         indices = self.get_selected_indices()
@@ -730,7 +830,10 @@ class WorkshopToolApp(Tk):
             return
         self.devices.append(dialog.result)
         self.refresh_device_table()
-        self.log_message("DEVICE", f"Duplicated {dialog.result['tag']} | {dialog.result['device']}")
+        self.log_message(
+            "DEVICE", f"Duplicated {dialog.result['tag']} | {dialog.result['device']}"
+        )
+        self.save_config(silent=True)
 
     def delete_device(self):
         indices = sorted(self.get_selected_indices(), reverse=True)
@@ -741,8 +844,11 @@ class WorkshopToolApp(Tk):
             return
         for idx in indices:
             removed = self.devices.pop(idx)
-            self.log_message("DEVICE", f"Deleted {removed['tag']} | {removed['device']}")
+            self.log_message(
+                "DEVICE", f"Deleted {removed['tag']} | {removed['device']}"
+            )
         self.refresh_device_table()
+        self.save_config(silent=True)
 
     # --------------------------
     # Connection
@@ -763,11 +869,15 @@ class WorkshopToolApp(Tk):
 
                 self.set_status(f"Connected to {ip}:{port} ({data_code})", "connected")
                 self.log_message("CONNECT", "Connected successfully")
-                self.write_dat("CONNECT", "PLC", f"{ip}:{port}", "-", "-", "-", "-", "PASS", "Connected")
+                self.write_dat(
+                    "CONNECT", "PLC", f"{ip}:{port}", "-", "-", "-", "PASS", "Connected"
+                )
             except Exception as e:
                 self.set_status("Disconnected", "disconnected")
                 self.log_message("ERROR", f"Connection failed: {e}")
-                self.write_dat("CONNECT", "PLC", self.ip_var.get(), "-", "-", "-", "-", "FAIL", str(e))
+                self.write_dat(
+                    "CONNECT", "PLC", self.ip_var.get(), "-", "-", "-", "FAIL", str(e)
+                )
 
         self.run_worker(job)
 
@@ -777,7 +887,16 @@ class WorkshopToolApp(Tk):
             self.plc.disconnect()
             self.set_status("Disconnected", "disconnected")
             self.log_message("DISCONNECT", "Disconnected from PLC")
-            self.write_dat("DISCONNECT", "PLC", self.ip_var.get(), "-", "-", "-", "-", "PASS", "Disconnected")
+            self.write_dat(
+                "DISCONNECT",
+                "PLC",
+                self.ip_var.get(),
+                "-",
+                "-",
+                "-",
+                "PASS",
+                "Disconnected",
+            )
         except Exception as e:
             self.log_message("ERROR", f"Disconnect error: {e}")
 
@@ -794,10 +913,14 @@ class WorkshopToolApp(Tk):
                 result = subprocess.run(cmd, capture_output=True, text=True)
                 if result.returncode == 0:
                     self.log_message("PING", f"Ping {ip} success")
-                    self.write_dat("PING", "PLC", ip, "-", "-", "-", "-", "PASS", "Ping success")
+                    self.write_dat(
+                        "PING", "PLC", ip, "-", "-", "-", "PASS", "Ping success"
+                    )
                 else:
                     self.log_message("PING", f"Ping {ip} failed")
-                    self.write_dat("PING", "PLC", ip, "-", "-", "-", "-", "FAIL", "Ping failed")
+                    self.write_dat(
+                        "PING", "PLC", ip, "-", "-", "-", "FAIL", "Ping failed"
+                    )
             except Exception as e:
                 self.log_message("ERROR", f"Ping error: {e}")
 
@@ -806,8 +929,13 @@ class WorkshopToolApp(Tk):
     def set_status(self, text: str, mode: str):
         def update():
             self.status_var.set(text)
-            style = "StatusConnected.TLabel" if mode == "connected" else "StatusDisconnected.TLabel"
+            style = (
+                "StatusConnected.TLabel"
+                if mode == "connected"
+                else "StatusDisconnected.TLabel"
+            )
             self.status_label.configure(style=style)
+
         self.after(0, update)
 
     # --------------------------
@@ -863,24 +991,52 @@ class WorkshopToolApp(Tk):
             else:
                 read_value = self.plc.read_word(device)
 
-            dev["read_value"] = str(read_value)
+            read_value_str = str(read_value)
+            prev_value_str = dev.get("prev_value")
+
+            dev["read_value"] = read_value_str
             dev["result"] = "PASS"
-            self.log_message("READ", f"{dev['tag']} | {device} = {read_value}")
-            if self.log_mode_var.get() in ("Auto Log when Read", "Auto Log when Read/Write"):
+            self.log_message("READ", f"{dev['tag']} | {device} = {read_value_str}")
+
+            mode = self.log_mode_var.get()
+            if mode in ("Auto Log when Read", "Auto Log when Read/Write"):
                 self.write_dat(
                     "READ",
                     dev["tag"],
                     device,
                     data_type,
                     "-",
-                    read_value,
+                    read_value_str,
                     "PASS",
                     "Read success",
                 )
+            elif mode == "Auto Log when Value Changes":
+                if (
+                    prev_value_str is None
+                    or prev_value_str != read_value_str
+                    or dev.get("prev_result") == "FAIL"
+                ):
+                    self.write_dat(
+                        "READ",
+                        dev["tag"],
+                        device,
+                        data_type,
+                        "-",
+                        read_value_str,
+                        "PASS",
+                        "Value changed",
+                    )
+
+            dev["prev_value"] = read_value_str
+            dev["prev_result"] = "PASS"
+
         except Exception as e:
             dev["result"] = "FAIL"
-            self.log_message("ERROR", f"Read failed: {device} | {e}")
-            if self.log_mode_var.get() in ("Auto Log when Read", "Auto Log when Read/Write"):
+            error_str = str(e)
+            self.log_message("ERROR", f"Read failed: {device} | {error_str}")
+
+            mode = self.log_mode_var.get()
+            if mode in ("Auto Log when Read", "Auto Log when Read/Write"):
                 self.write_dat(
                     "READ",
                     dev["tag"],
@@ -889,8 +1045,25 @@ class WorkshopToolApp(Tk):
                     "-",
                     "-",
                     "FAIL",
-                    str(e),
+                    error_str,
                 )
+            elif mode == "Auto Log when Value Changes":
+                if (
+                    dev.get("prev_result") != "FAIL"
+                    or dev.get("prev_error") != error_str
+                ):
+                    self.write_dat(
+                        "READ",
+                        dev["tag"],
+                        device,
+                        data_type,
+                        "-",
+                        "-",
+                        "FAIL",
+                        error_str,
+                    )
+            dev["prev_result"] = "FAIL"
+            dev["prev_error"] = error_str
 
     def write_one(self, idx: int):
         dev = self.devices[idx]
@@ -899,7 +1072,9 @@ class WorkshopToolApp(Tk):
         test_value = str(dev["test_value"]).strip().upper()
 
         if test_value in ("READ", "-", ""):
-            self.log_message("SKIP", f"Skip write: {dev['tag']} | {device} is read-only in workshop")
+            self.log_message(
+                "SKIP", f"Skip write: {dev['tag']} | {device} is read-only in workshop"
+            )
             return
 
         try:
@@ -981,7 +1156,9 @@ class WorkshopToolApp(Tk):
     # Logging
     # --------------------------
     def browse_log_folder(self):
-        folder = filedialog.askdirectory(initialdir=self.log_folder_var.get() or str(Path.cwd()))
+        folder = filedialog.askdirectory(
+            initialdir=self.log_folder_var.get() or str(Path.cwd())
+        )
         if folder:
             self.log_folder_var.set(folder)
 
@@ -1015,8 +1192,16 @@ class WorkshopToolApp(Tk):
             return
 
         header = [
-            "UTC_TIME", "LOCAL_TIME", "ACTION", "TAG_NAME", "DEVICE",
-            "DATA_TYPE", "WRITE_VALUE", "READ_VALUE", "RESULT", "MESSAGE"
+            "UTC_TIME",
+            "LOCAL_TIME",
+            "ACTION",
+            "TAG_NAME",
+            "DEVICE",
+            "DATA_TYPE",
+            "WRITE_VALUE",
+            "READ_VALUE",
+            "RESULT",
+            "MESSAGE",
         ]
         with path.open("a", newline="", encoding="utf-8") as f:
             writer = csv.writer(f, delimiter=";")
@@ -1046,23 +1231,37 @@ class WorkshopToolApp(Tk):
 
             with path.open(mode, newline="", encoding="utf-8") as f:
                 writer = csv.writer(f, delimiter=";")
-                if self.include_header_var.get() and (mode == "w" or path.stat().st_size == 0):
-                    writer.writerow([
-                        "UTC_TIME", "LOCAL_TIME", "ACTION", "TAG_NAME", "DEVICE",
-                        "DATA_TYPE", "WRITE_VALUE", "READ_VALUE", "RESULT", "MESSAGE"
-                    ])
-                writer.writerow([
-                    now_utc_str(),
-                    now_local_str(),
-                    action,
-                    tag_name,
-                    device,
-                    data_type,
-                    write_value,
-                    read_value,
-                    result,
-                    message,
-                ])
+                if self.include_header_var.get() and (
+                    mode == "w" or path.stat().st_size == 0
+                ):
+                    writer.writerow(
+                        [
+                            "UTC_TIME",
+                            "LOCAL_TIME",
+                            "ACTION",
+                            "TAG_NAME",
+                            "DEVICE",
+                            "DATA_TYPE",
+                            "WRITE_VALUE",
+                            "READ_VALUE",
+                            "RESULT",
+                            "MESSAGE",
+                        ]
+                    )
+                writer.writerow(
+                    [
+                        now_utc_str(),
+                        now_local_str(),
+                        action,
+                        tag_name,
+                        device,
+                        data_type,
+                        write_value,
+                        read_value,
+                        result,
+                        message,
+                    ]
+                )
 
             if self.write_mode_var.get() == "Overwrite":
                 self.write_mode_var.set("Append")
@@ -1099,7 +1298,20 @@ class WorkshopToolApp(Tk):
     # --------------------------
     # Config
     # --------------------------
-    def save_config(self):
+    def save_config(self, silent: bool = False):
+        devices_to_save = []
+        for dev in self.devices:
+            dev_copy = dev.copy()
+            for key in [
+                "read_value",
+                "result",
+                "prev_value",
+                "prev_result",
+                "prev_error",
+            ]:
+                dev_copy.pop(key, None)
+            devices_to_save.append(dev_copy)
+
         data = {
             "connection": {
                 "ip": self.ip_var.get(),
@@ -1118,16 +1330,18 @@ class WorkshopToolApp(Tk):
                 "write_mode": self.write_mode_var.get(),
                 "include_header": self.include_header_var.get(),
             },
-            "devices": self.devices,
+            "devices": devices_to_save,
         }
 
         path = app_data_path(CONFIG_FILE)
         try:
             with path.open("w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=4)
-            self.log_message("CONFIG", f"Setting saved: {path}")
+            if not silent:
+                self.log_message("CONFIG", f"Setting saved: {path}")
         except Exception as e:
-            messagebox.showerror(APP_TITLE, f"บันทึก Setting ไม่สำเร็จ: {e}")
+            if not silent:
+                messagebox.showerror(APP_TITLE, f"บันทึก Setting ไม่สำเร็จ: {e}")
 
     def load_config(self, auto: bool = False):
         path = app_data_path(CONFIG_FILE)
@@ -1150,12 +1364,18 @@ class WorkshopToolApp(Tk):
             self.polling_var.set(conn.get("polling", self.polling_var.get()))
 
             log = data.get("logging", {})
-            self.enable_logging_var.set(log.get("enable_logging", self.enable_logging_var.get()))
+            self.enable_logging_var.set(
+                log.get("enable_logging", self.enable_logging_var.get())
+            )
             self.log_folder_var.set(log.get("log_folder", self.log_folder_var.get()))
-            self.log_filename_var.set(log.get("log_filename", self.log_filename_var.get()))
+            self.log_filename_var.set(
+                log.get("log_filename", self.log_filename_var.get())
+            )
             self.log_mode_var.set(log.get("log_mode", self.log_mode_var.get()))
             self.write_mode_var.set(log.get("write_mode", self.write_mode_var.get()))
-            self.include_header_var.set(log.get("include_header", self.include_header_var.get()))
+            self.include_header_var.set(
+                log.get("include_header", self.include_header_var.get())
+            )
 
             devices = data.get("devices")
             if isinstance(devices, list) and devices:
@@ -1177,6 +1397,7 @@ class WorkshopToolApp(Tk):
             if len(children) > 300:
                 self.message_tree.delete(children[0])
             self.message_tree.yview_moveto(1.0)
+
         self.after(0, update)
 
     def clear_message_log(self):
@@ -1213,4 +1434,12 @@ class WorkshopToolApp(Tk):
 
 if __name__ == "__main__":
     app = WorkshopToolApp()
-    app.mainloop()
+    try:
+        app.mainloop()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        try:
+            app.save_config(silent=True)
+        except Exception:
+            pass
